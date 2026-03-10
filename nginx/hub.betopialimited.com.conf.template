@@ -1,0 +1,66 @@
+server {
+    server_name __QUAY_SERVER_HOSTNAME__;
+
+    client_max_body_size 0;
+    sub_filter_once off;
+    sub_filter '<title>Quay</title>' '<title>__QUAY_REGISTRY_TITLE__ • Images</title>';
+    sub_filter '</head>' '<script defer src="/betopia-title.js"></script></head>';
+
+    location = /images/favicon.png {
+        return 302 __QUAY_FAVICON_URL__;
+    }
+
+    location = /betopia-title.js {
+        alias /etc/nginx/static/betopia-title.js;
+        default_type application/javascript;
+    }
+
+    location = /main.bundle.js {
+        proxy_pass http://127.0.0.1:8080/main.bundle.js;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Port $server_port;
+        sub_filter_once off;
+        sub_filter_types application/javascript text/javascript;
+        sub_filter ' • Quay' ' • Images';
+    }
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Port $server_port;
+        proxy_request_buffering off;
+        proxy_buffering off;
+        chunked_transfer_encoding on;
+        proxy_read_timeout 300s;
+        proxy_send_timeout 300s;
+    }
+
+    listen [::]:443 ssl ipv6only=on;
+    listen 443 ssl;
+    ssl_certificate /etc/letsencrypt/live/__QUAY_SERVER_HOSTNAME__/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/__QUAY_SERVER_HOSTNAME__/privkey.pem;
+    include /etc/letsencrypt/options-ssl-nginx.conf;
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
+}
+
+server {
+    if ($host = __QUAY_SERVER_HOSTNAME__) {
+        return 301 https://$host$request_uri;
+    }
+
+    listen 80;
+    listen [::]:80;
+    server_name __QUAY_SERVER_HOSTNAME__;
+    return 404;
+}
+

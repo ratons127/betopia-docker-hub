@@ -1,0 +1,6 @@
+.env
+quay/config.yaml
+postgres/data/
+redis/data/
+storage/
+
