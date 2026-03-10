@@ -13,7 +13,7 @@ set -a
 source "${env_file}"
 set +a
 
-docker exec quay bash -lc "PYTHONPATH=/quay-registry python - <<'PY'
+podman exec quay bash -lc "PYTHONPATH=/quay-registry python - <<'PY'
 from app import app
 from data import model
 
@@ -29,4 +29,3 @@ with app.app_context():
         user = model.user.create_user(username, password, email, auto_verify=True, email_required=False)
         print(f'CREATED:{user.username}')
 PY"
-

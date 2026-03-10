@@ -1,0 +1,41 @@
+# container-quay.service
+
+[Unit]
+Description=Podman container-quay.service
+Documentation=man:podman-generate-systemd(1)
+Wants=network-online.target
+After=network-online.target
+RequiresMountsFor=%t/containers
+After=container-quay-postgres.service container-quay-redis.service
+Requires=container-quay-postgres.service container-quay-redis.service
+
+[Service]
+Environment=PODMAN_SYSTEMD_UNIT=%n
+Restart=always
+TimeoutStopSec=70
+ExecStartPre=/bin/bash -lc 'for i in {1..60}; do /usr/bin/podman exec quay-postgres pg_isready -U __QUAY_POSTGRES_USER__ -d __QUAY_POSTGRES_DB__ >/dev/null 2>&1 && exit 0; sleep 2; done; exit 1'
+ExecStartPre=/bin/bash -lc 'for i in {1..60}; do /usr/bin/podman exec quay-redis redis-cli -a __QUAY_REDIS_PASSWORD__ ping 2>/dev/null | /usr/bin/grep -q PONG && exit 0; sleep 2; done; exit 1'
+ExecStart=/usr/bin/podman run \
+	--cidfile=%t/%n.ctr-id \
+	--cgroups=no-conmon \
+	--rm \
+	--sdnotify=conmon \
+	-d \
+	--replace \
+	--name quay \
+	--network quay-net \
+	-p 127.0.0.1:8080:8080 \
+	-v /opt/quay/config:/conf/stack:ro,Z \
+	-v /opt/quay/storage:/datastorage:Z quay.io/projectquay/quay:3.16.2
+ExecStop=/usr/bin/podman stop \
+	--ignore -t 10 \
+	--cidfile=%t/%n.ctr-id
+ExecStopPost=/usr/bin/podman rm \
+	-f \
+	--ignore -t 10 \
+	--cidfile=%t/%n.ctr-id
+Type=notify
+NotifyAccess=all
+
+[Install]
+WantedBy=multi-user.target

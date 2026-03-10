@@ -1,6 +1,8 @@
 .env
 quay/config.yaml
+nginx/hub.betopialimited.com.conf
+systemd/*.service
 postgres/data/
+postgres/initdb/
 redis/data/
 storage/
-
